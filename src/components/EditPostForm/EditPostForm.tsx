@@ -2,10 +2,53 @@ import * as Yup from "yup";
 import { ErrorMessage, Field, Form, Formik } from "formik";
 
 import css from "./EditPostForm.module.css";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { editPost } from "../../services/postService";
 
-export default function EditPostForm() {
+interface EditPostFormProps {
+  onClose: () => void;
+  post: {
+    id: number,
+    title: string,
+    body: string
+  }
+}
+
+export default function EditPostForm({ onClose, post }: EditPostFormProps) {
+
+  const initialValues = {
+    title: post.title,
+    body: post.body
+  };
+
+  const validationSchema = Yup.object({
+    title: Yup.string()
+      .min(2, "Title must be at least 2 characters")
+      .max(50, "Title must be at most 50 characters")
+      .required("Title is required"),
+    body: Yup.string()
+      .max(500, "Content must be at most 500 characters")
+      .required("Content is required")
+  })
+
+  const queryClient = useQueryClient();
+
+  const mutation = useMutation({
+    mutationFn: editPost,
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: ["posts"]
+      });
+      alert("Post edited successfully");
+      onClose();
+    }
+  })
+
   return (
-    <Formik initialValues={} onSubmit={} validationSchema={}>
+    <Formik initialValues={initialValues} onSubmit={(values) =>
+      mutation.mutate({ id: post.id, ...values })
+    }
+      validationSchema={validationSchema} >
       <Form className={css.form}>
         <div className={css.formGroup}>
           <label htmlFor="title">Title</label>
@@ -20,11 +63,11 @@ export default function EditPostForm() {
         </div>
 
         <div className={css.actions}>
-          <button type="button" className={css.cancelButton}>
+          <button onClick={onClose} type="button" className={css.cancelButton}>
             Cancel
           </button>
-          <button type="submit" className={css.submitButton} disabled={}>
-            Edit post
+          <button type="submit" className={css.submitButton} disabled={mutation.isPending}>
+            {mutation.isPending ? "Editing..." : "Edit post"}
           </button>
         </div>
       </Form>
